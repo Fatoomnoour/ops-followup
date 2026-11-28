@@ -74,16 +74,8 @@
 - كل خطوة فيها: اسم بالإنجليزي والعربي، وصف، نوع، تاج، وتفعيل/تعطيل. القوائم ليها تبويبات: Tasks, Executions, Actions, Answers.
 - أرقام ريموتلي (آخر 24 ساعة يوم 28/11): تمّت 80، فاتت 56، جارية 4، قادمة 58. نظرة المواقع: عيون الجواء 65%، الرس 62%، عنيزة 53%، رياض الخبراء 53%، بريدة علي 50%.
 - المميزات المقفلة بالخطة (Legacy): Violations, Camera health/usage/setup, Reviews (500 ريال شهرياً), Broadcasts, Benchmarking, Report Center, Contracts. المفتوحة: Tasks, Checklists, Templates, Tickets, Ticket reports, Corrective actions, Business health, Assets, Employees, Sites, Projects.
-- ✅ **استيراد أول (28/11):** اتستوردت 5 قوائم من ريموتلي إلى `ops.checklists` (أرقامنا 9–13) بدون جدولة، وكل خطوة مطلوبة (required)، والوصف فيه «مستورد من ريموتلي (رقم …)»:
-  - 1409 فتح وتنظيف ماكينة الآيس كريم (1 كاميرا) ← عندنا 9
-  - 1410 متطلبات التنظيف (4 كاميرا) ← 10
-  - 1412 Backflash shore basket steam head soap (1 كاميرا) ← 11 (الاسم بالإنجليزي كما هو)
-  - 1408 تاريخ صلاحية الحلويات (كاميرا + Ok) ← 12
-  - 1411 فحوصات السبت (3 كاميرا) ← 13
-  - الأسماء العربية ترجمتي أنا للأسماء الإنجليزية، والخطوة الثالثة في 1411 تركتها بالإنجليزي كما هي.
-- ✅ اتضافت لاحقاً: «Clean the glass and panel» (1419، 3 كاميرا: الزجاج، اللوحة، المنطقة المحيطة) ← عندنا 14.
-- «Check delivery apps devices» (1418): خطوة واحدة نوعها Check بـ3 خيارات، أسماء الخيارات ما ظهرت في جدول الخطوات (تحتاج فتح الخطوة)، فما استوردناها.
-- ما اتقرا بعد: «Shore basket steam head» (3 خطوات)، باقي القوائم أحادية الخطوة (Complete washing with soap، Wash tools with soap، Check the cash box، All items are ready، Filter grinder pills…)، و25 قالب. ما نخترع خطواتها.
+- ✅ **الاستيراد (28/11):** 14 قائمة من أصل 17 اتستوردت بدون جدولة (أرقامنا 9–22). التفاصيل الكاملة والجدول والأرقام والخطوة التالية في **`docs/REMOTELY_CHECKLISTS.md`** (اقراه قبل أي شغل على الاستيراد).
+- ما اتستوردت: «Check the cash box» و«Check delivery apps devices» (نوع Check، أسماء الخيارات تحتاج فتح الخطوة)، و«Tasks of branch supervisors» (فاضية). والقوالب الـ25 ما اتقرت.
 
 ## 4) غير مكتمل أو مو متأكد منه
 
