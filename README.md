@@ -18,8 +18,8 @@
 1. سجّلي في https://supabase.com وأنشئي مشروع جديد (مجاني).
 2. من SQL Editor شغّلي `supabase/schema.sql` ثم `supabase/seed.sql`.
 3. من Authentication أنشئي حساب لكل فرع وحساب للمشرف، وربطيهم بملف `profiles` (التعليمات في آخر `seed.sql`).
-4. انسخي `web/config.example.js` باسم `web/config.js` وحطي رابط المشروع ومفتاح **anon** فقط (`config.js` مستثنى من git).
-5. افتحي `web/index.html` للموظف و`web/manager.html` للمشرف (استضافة مجانية: GitHub Pages أو Cloudflare Pages).
+4. `web/config.js` فيه رابط المشروع والمفتاح العام (publishable) فقط. ما نحط فيه `service_role` أبداً.
+5. النشر تلقائي على GitHub Pages: فعّلي من Settings > Pages ثم Source: GitHub Actions. الصفحات: `index.html` للموظف و`manager.html` للمشرف. (Pages المجاني يتطلب الريبو عام.)
 
 ## قيم افتراضية تحتاج قرارك
 - مهلة التنفيذ بعد الوقت المطلوب: 60 دقيقة (قيمة افتراضية للتجربة).
