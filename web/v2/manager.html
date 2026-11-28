@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة المتابعة — رشف</title>
+<style>
+  :root { --bg:#faf6f1; --card:#fff; --ink:#2b2118; --muted:#7a6a5c; --brand:#6b3f1d; --ok:#2e7d4f; --bad:#b3261e; --warn:#8a5a00; --line:#e8dfd5; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Tahoma, "Segoe UI", Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--brand); color:#fff; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  header h1 { font-size:18px; margin:0; }
+  header nav a { color:#fff; font-size:13px; margin-inline-start:10px; }
+  main { max-width:960px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  label { display:block; font-size:13px; margin-bottom:4px; color:var(--muted); }
+  input[type=email], input[type=text], input[type=date] { width:100%; padding:10px; border:1px solid var(--line); border-radius:10px; font-size:16px; }
+  input[type=email], input[type=text] { direction:ltr; text-align:left; }
+  button { background:var(--brand); color:#fff; border:0; border-radius:10px; padding:10px 14px; font-size:15px; cursor:pointer; }
+  button.full { width:100%; margin-top:10px; padding:12px 16px; font-size:16px; }
+  button.ghost { background:transparent; color:#fff; border:1px solid #fff5; padding:6px 10px; font-size:13px; }
+  button.line { background:#fff; color:var(--brand); border:1px solid var(--brand); }
+  button:disabled { opacity:.5; }
+  .filters { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; }
+  .filters > div { flex:1; min-width:140px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:10px; margin-bottom:12px; }
+  .kpi { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; text-align:center; }
+  .kpi b { display:block; font-size:26px; }
+  .kpi span { font-size:13px; color:var(--muted); }
+  .bar { height:8px; background:#efe6dc; border-radius:8px; overflow:hidden; margin-top:6px; }
+  .bar i { display:block; height:100%; background:var(--ok); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { padding:8px; border-bottom:1px solid var(--line); text-align:start; vertical-align:middle; }
+  th { color:var(--muted); font-weight:normal; font-size:13px; }
+  .scroll { overflow-x:auto; }
+  .badge { display:inline-block; font-size:12px; padding:2px 8px; border-radius:20px; background:#eee; white-space:nowrap; }
+  .b-next { background:#e7f0fb; color:#1a4f8b; } .b-in_progress { background:#fff3d6; color:var(--warn); }
+  .b-done { background:#e2f4e8; color:var(--ok); } .b-missed { background:#fbe5e3; color:var(--bad); }
+  .muted { color:var(--muted); font-size:13px; }
+  .msg { padding:10px; border-radius:10px; margin:10px 0; font-size:14px; }
+  .msg.err { background:#fbe5e3; color:var(--bad); } .msg.ok { background:#e2f4e8; color:var(--ok); }
+  .hidden { display:none; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  a.photo { color:var(--brand); cursor:pointer; text-decoration:underline; }
+</style>
+</head>
+<body>
+<header>
+  <h1>لوحة المتابعة</h1>
+  <div>
+    <nav style="display:inline"><a href="./">صفحة الموظف</a></nav>
+    <button id="logout" class="ghost hidden">خروج</button>
+  </div>
+</header>
+<main>
+  <div id="msg"></div>
+
+  <section id="login" class="card" style="max-width:420px;margin:0 auto 12px">
+    <div id="stepEmail">
+      <label for="email">إيميلك المسجّل</label>
+      <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com">
+      <button id="sendCode" class="full">أرسل لي الكود</button>
+    </div>
+    <div id="stepCode" class="hidden">
+      <label for="code">اكتب الكود اللي وصل على إيميلك</label>
+      <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456">
+      <button id="verify" class="full">دخول</button>
+    </div>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="card filters">
+      <div><label for="from">من تاريخ</label><input id="from" type="date"></div>
+      <div><label for="to">إلى تاريخ</label><input id="to" type="date"></div>
+      <div><label for="siteSel">الفرع</label>
+        <select id="siteSel" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;font-size:16px"><option value="">كل الفروع</option></select>
+      </div>
+      <button id="go">عرض</button>
+      <button id="csv" class="line">تصدير CSV</button>
+    </div>
+
+    <div class="kpis" id="kpis"></div>
+    <div class="card"><div class="row"><strong>حسب الفرع</strong><span class="muted" id="range"></span></div><div class="scroll" id="bySite"></div></div>
+    <div class="card"><strong>تفاصيل المهام</strong><div class="scroll" id="detail"></div></div>
+  </section>
+</main>
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+// مفتاح عام (publishable) مخصّص للمتصفح. الأمان من سياسات RLS ودالة ops_dashboard اللي تتحقق من الدور.
+const SUPABASE_URL = "https://iihnmroziiishqxczczi.supabase.co";
+const SUPABASE_KEY = "sb_publishable__GO-789uCI2lyVW0LF7vrg_tOk8-wDx";
+const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const $ = (id) => document.getElementById(id);
+const STATUS = { next: "قادمة", in_progress: "قيد التنفيذ", done: "تمّت", missed: "فاتت" };
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const hm = (d) => new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { timeZone: "Asia/Riyadh", hour: "2-digit", minute: "2-digit" }).format(new Date(d));
+const riyadhToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+let rows = [];
+
+function say(text, kind = "err") { $("msg").innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ""; }
+function show(on) {
+  $("login").classList.toggle("hidden", on);
+  $("app").classList.toggle("hidden", !on);
+  $("logout").classList.toggle("hidden", !on);
+}
+
+async function boot() {
+  $("from").value = $("to").value = riyadhToday();
+  const { data } = await sb.auth.getSession();
+  show(!!data.session);
+  if (data.session) load();
+}
+
+$("sendCode").onclick = async () => {
+  const email = $("email").value.trim();
+  if (!email) return say("اكتب إيميلك أول.");
+  $("sendCode").disabled = true;
+  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+  $("sendCode").disabled = false;
+  if (error) return say("ما قدرنا نرسل الكود. تأكد إن إيميلك مسجّل، وجرّب بعد شوي.");
+  say("أرسلنا لك كود على الإيميل.", "ok");
+  $("stepEmail").classList.add("hidden");
+  $("stepCode").classList.remove("hidden");
+};
+$("verify").onclick = async () => {
+  const email = $("email").value.trim(), token = $("code").value.trim();
+  if (!token) return say("اكتب الكود.");
+  $("verify").disabled = true;
+  const { error } = await sb.auth.verifyOtp({ email, token, type: "email" });
+  $("verify").disabled = false;
+  if (error) return say("الكود غلط أو انتهت صلاحيته. اطلب كود جديد.");
+  say(""); show(true); load();
+};
+$("logout").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+$("go").onclick = () => load();
+$("siteSel").onchange = () => render();
+$("csv").onclick = exportCsv;
+
+async function load() {
+  const from = $("from").value, to = $("to").value;
+  if (!from || !to || from > to) return say("اختر تاريخ بداية ونهاية صحيحين.");
+  say("");
+  $("detail").innerHTML = '<p class="muted">جاري التحميل…</p>';
+  const { data, error } = await sb.rpc("ops_dashboard", { p_from: from, p_to: to });
+  if (error) { $("detail").innerHTML = ""; return say("ما قدرنا نجيب البيانات. جرّب مرة ثانية."); }
+  rows = data || [];
+  if (!rows.length) say("ما فيه بيانات، أو حسابك ما عنده صلاحية المشرف.", "err");
+  fillSites();
+  render();
+}
+
+function fillSites() {
+  const cur = $("siteSel").value;
+  const sites = [...new Map(rows.map((r) => [r.site_id, r.site_name])).entries()];
+  $("siteSel").innerHTML = '<option value="">كل الفروع</option>' + sites.map(([id, n]) => `<option value="${id}">${esc(n)}</option>`).join("");
+  if (sites.some(([id]) => String(id) === cur)) $("siteSel").value = cur;
+}
+
+const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+function counts(list) {
+  const c = { done: 0, missed: 0, open: 0 };
+  list.forEach((r) => (r.status === "done" ? c.done++ : r.status === "missed" ? c.missed++ : c.open++));
+  // نسبة الالتزام = المنجز ÷ (المنجز + الفايت). المهام المفتوحة ما تنحسب لحد ما يخلص وقتها.
+  return { ...c, total: list.length, rate: pct(c.done, c.done + c.missed), closed: c.done + c.missed };
+}
+
+function render() {
+  const site = $("siteSel").value;
+  const list = rows.filter((r) => !site || String(r.site_id) === site);
+  const c = counts(list);
+  $("range").textContent = $("from").value === $("to").value ? $("from").value : `${$("from").value} → ${$("to").value}`;
+  $("kpis").innerHTML = `
+    <div class="kpi"><b>${c.closed ? c.rate + "%" : "—"}</b><span>نسبة الالتزام</span><div class="bar"><i style="width:${c.rate}%"></i></div></div>
+    <div class="kpi"><b style="color:var(--ok)">${c.done}</b><span>تمّت</span></div>
+    <div class="kpi"><b style="color:var(--bad)">${c.missed}</b><span>فاتت</span></div>
+    <div class="kpi"><b style="color:var(--warn)">${c.open}</b><span>مفتوحة</span></div>`;
+
+  const bySite = new Map();
+  list.forEach((r) => { if (!bySite.has(r.site_id)) bySite.set(r.site_id, { name: r.site_name, list: [] }); bySite.get(r.site_id).list.push(r); });
+  $("bySite").innerHTML = bySite.size ? `<table><thead><tr><th>الفرع</th><th>تمّت</th><th>فاتت</th><th>مفتوحة</th><th>الالتزام</th></tr></thead><tbody>${
+    [...bySite.values()].map((s) => { const k = counts(s.list);
+      return `<tr><td>${esc(s.name)}</td><td>${k.done}</td><td>${k.missed}</td><td>${k.open}</td><td>${k.closed ? k.rate + "%" : "—"}</td></tr>`; }).join("")
+  }</tbody></table>` : '<p class="muted">لا يوجد.</p>';
+
+  $("detail").innerHTML = list.length ? `<table><thead><tr><th>اليوم</th><th>المهمة</th><th>الفرع</th><th>الوقت</th><th>الحالة</th><th>أُنجزت</th><th>الصورة</th></tr></thead><tbody>${
+    list.map((r) => `<tr>
+      <td>${esc(r.run_day)}</td><td>${esc(r.task_name)}</td><td>${esc(r.site_name)}</td>
+      <td>${hm(r.start_at)} – ${hm(r.end_at)}</td>
+      <td><span class="badge b-${r.status}">${STATUS[r.status] || r.status}</span></td>
+      <td>${r.completed_at ? hm(r.completed_at) : "—"}</td>
+      <td>${(r.photos || []).map((p, i) => `<a class="photo" data-p="${esc(p)}">صورة ${i + 1}</a>`).join(" ") || "—"}</td></tr>`).join("")
+  }</tbody></table>` : '<p class="muted">ما فيه مهام في هذه الفترة.</p>';
+  document.querySelectorAll("a.photo").forEach((a) => (a.onclick = () => openPhoto(a.dataset.p)));
+}
+
+async function openPhoto(path) {
+  // رابط مؤقت (دقيقتان). نفتح النافذة أول عشان المتصفح ما يحجبها.
+  const w = window.open("", "_blank");
+  const { data, error } = await sb.storage.from("run-photos").createSignedUrl(path, 120);
+  if (error || !data) { if (w) w.close(); return say("ما قدرنا نفتح الصورة."); }
+  if (w) w.location = data.signedUrl; else say("المتصفح منع فتح النافذة. اسمح بالنوافذ المنبثقة وجرّب.");
+}
+
+function exportCsv() {
+  const site = $("siteSel").value;
+  const list = rows.filter((r) => !site || String(r.site_id) === site);
+  if (!list.length) return say("ما فيه بيانات للتصدير.");
+  const q = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const head = ["اليوم", "المهمة", "الفرع", "البداية", "النهاية", "الحالة", "وقت الإنجاز", "عدد الصور"];
+  const body = list.map((r) => [r.run_day, r.task_name, r.site_name, hm(r.start_at), hm(r.end_at), STATUS[r.status] || r.status, r.completed_at ? hm(r.completed_at) : "", (r.photos || []).length]);
+  // نكتب BOM عشان الإكسل يقرا العربي صح. نتجنب بدء الخلية بـ = + - @ (حقن صيغ).
+  const safe = (v) => (/^[=+\-@]/.test(String(v)) ? "'" + v : v);
+  const csv = "﻿" + [head, ...body].map((row) => row.map((v) => q(safe(v))).join(",")).join("\r\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  a.download = `متابعة_${$("from").value}_${$("to").value}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+boot();
+</script>
+</body>
+</html>
