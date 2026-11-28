@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة الالتزام</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>لوحة الالتزام</h1><button class="link" onclick="logout()">خروج</button></header>
+<main id="app"></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="status.js"></script>
+<script src="common.js"></script>
+<script>
+const app = document.getElementById('app');
+
+async function load(user) {
+  const { data: prof } = await sb.from('profiles').select('role').eq('user_id', user.id).maybeSingle();
+  if (!prof || prof.role !== 'manager') {
+    app.replaceChildren(el('p', { class: 'err' }, 'هذي الصفحة للمشرفين فقط.'));
+    return;
+  }
+  const now = OpsStatus.riyadhNow();
+  const [{ data: branches }, { data: tasks }, { data: execs }] = await Promise.all([
+    sb.from('branches').select('*').order('name'),
+    sb.from('tasks').select('*').eq('active', true).order('due_time', { nullsFirst: false }),
+    sb.from('executions').select('*').eq('exec_date', now.date),
+  ]);
+  const key = (b, t) => b + '|' + t;
+  const byKey = new Map((execs || []).map((e) => [key(e.branch_id, e.task_id), e]));
+
+  const rows = [];
+  for (const b of branches || []) {
+    const cells = [el('th', {}, b.name)];
+    let done = 0, total = 0;
+    for (const t of tasks || []) {
+      const e = byKey.get(key(b.id, t.id));
+      const st = OpsStatus.computeStatus({ dueTime: t.due_time, graceMinutes: t.grace_minutes, execDate: now.date, now, done: !!e });
+      total++; if (st === 'done') done++;
+      const td = el('td', { class: st }, STATUS_LABEL[st]);
+      if (e && e.photo_path) {
+        td.append(' ', el('a', {
+          href: '#', onclick: async (ev) => {
+            ev.preventDefault();
+            const { data } = await sb.storage.from('proofs').createSignedUrl(e.photo_path, 120);
+            if (data) window.open(data.signedUrl, '_blank');
+          },
+        }, 'صورة'));
+      }
+      cells.push(td);
+    }
+    cells.push(el('td', {}, total ? Math.round((done / total) * 100) + '%' : 'غير متوفر'));
+    rows.push(el('tr', {}, ...cells));
+  }
+  const head = el('tr', {}, el('th', {}, 'الفرع'), ...(tasks || []).map((t) => el('th', {}, t.name)), el('th', {}, 'الإنجاز'));
+  app.replaceChildren(
+    el('p', { class: 'muted' }, 'تاريخ اليوم (الرياض): ' + now.date),
+    el('table', {}, el('thead', {}, head), el('tbody', {}, ...rows)),
+  );
+}
+
+setupAuth(app, load);
+</script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مهام الفرع</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><h1>مهام الفرع اليوم</h1><button class="link" onclick="logout()">خروج</button></header>
+<main id="app"></main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="status.js"></script>
+<script src="common.js"></script>
+<script>
+const app = document.getElementById('app');
+
+async function load(user) {
+  app.replaceChildren(el('p', {}, 'جاري التحميل...'));
+  const { data: prof, error: pe } = await sb.from('profiles').select('role, branch_id').eq('user_id', user.id).maybeSingle();
+  if (pe || !prof || !prof.branch_id) {
+    app.replaceChildren(el('p', { class: 'err' }, 'حسابك غير مربوط بفرع. كلّمي فاطمة.'));
+    return;
+  }
+  const now = OpsStatus.riyadhNow();
+  const [{ data: tasks }, { data: execs }] = await Promise.all([
+    sb.from('tasks').select('*').eq('active', true).order('due_time', { nullsFirst: false }),
+    sb.from('executions').select('task_id').eq('branch_id', prof.branch_id).eq('exec_date', now.date),
+  ]);
+  const doneSet = new Set((execs || []).map((e) => e.task_id));
+  app.replaceChildren(...(tasks || []).map((t) => card(t, prof.branch_id, now, doneSet.has(t.id), user)));
+  if (!tasks || !tasks.length) app.replaceChildren(el('p', {}, 'ما فيه مهام اليوم.'));
+}
+
+function card(t, branchId, now, done, user) {
+  const st = OpsStatus.computeStatus({ dueTime: t.due_time, graceMinutes: t.grace_minutes, execDate: now.date, now, done });
+  const box = el('section', { class: 'card ' + st },
+    el('div', { class: 'row' },
+      el('strong', {}, t.name),
+      el('span', { class: 'badge ' + st }, STATUS_LABEL[st])),
+    el('div', { class: 'muted' }, t.due_time ? 'الوقت المطلوب: ' + t.due_time.slice(0, 5) : 'بدون وقت محدد'));
+  if (done) return box;
+
+  const file = el('input', { type: 'file', accept: 'image/*', capture: 'environment' });
+  const note = el('input', { type: 'text', placeholder: 'ملاحظة (اختياري)' });
+  const btn = el('button', {
+    onclick: async () => {
+      if (t.photo_required && !file.files[0]) return alert('الصورة مطلوبة لهذي المهمة');
+      btn.disabled = true; btn.textContent = 'جاري الإرسال...';
+      try {
+        let path = null;
+        if (file.files[0]) {
+          const blob = await compressImage(file.files[0]);
+          path = `${branchId}/${now.date}/${t.code}-${Date.now()}.jpg`;
+          const up = await sb.storage.from('proofs').upload(path, blob, { contentType: 'image/jpeg' });
+          if (up.error) throw up.error;
+        }
+        const ins = await sb.from('executions').insert({
+          task_id: t.id, branch_id: branchId, exec_date: now.date, photo_path: path, note: note.value || null,
+        });
+        if (ins.error) throw ins.error;
+        load(user);
+      } catch (e) {
+        alert('تعذّر الإرسال: ' + (e.message || e));
+        btn.disabled = false; btn.textContent = 'تم التنفيذ';
+      }
+    },
+  }, 'تم التنفيذ');
+  box.append(file, note, btn);
+  return box;
+}
+
+setupAuth(app, load);
+</script>
+</body>
+</html>
