@@ -83,3 +83,9 @@ create policy proofs_insert on storage.objects for insert to authenticated
 drop policy if exists proofs_read on storage.objects;
 create policy proofs_read on storage.objects for select to authenticated
   using (bucket_id = 'proofs' and (public.is_manager() or (storage.foldername(name))[1] = public.my_branch()::text));
+
+-- الدوال المساعدة للصلاحيات: ما أحد بدون دخول يقدر يستدعيها
+revoke execute on function public.is_manager() from public, anon;
+revoke execute on function public.my_branch() from public, anon;
+grant execute on function public.is_manager() to authenticated;
+grant execute on function public.my_branch() to authenticated;
