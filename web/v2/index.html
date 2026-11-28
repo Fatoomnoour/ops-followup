@@ -29,6 +29,10 @@
   .pick { display:block; text-align:center; background:#f3ebe2; border:1px dashed var(--brand); color:var(--brand); border-radius:10px; padding:12px; font-size:15px; }
   img.prev { width:100%; border-radius:10px; margin-top:8px; }
   .hidden { display:none; }
+  textarea, select, input[type=number], input[type=date], input[type=time], input[type=datetime-local] { width:100%; padding:12px; border:1px solid var(--line); border-radius:10px; font-size:16px; font-family:inherit; margin-top:6px; }
+  .btns { display:flex; gap:8px; margin-top:6px; } .btns button { margin-top:0; }
+  button.alt { background:#f3ebe2; color:var(--brand); border:1px solid var(--brand); }
+  .clock { font-size:28px; text-align:center; margin:6px 0; direction:ltr; }
 </style>
 </head>
 <body>
@@ -125,23 +129,56 @@ async function load() {
   if (error) { $("list").innerHTML = ""; return say("ما قدرنا نجيب المهام. تأكد إن حسابك مربوط بفرع عند المشرفة."); }
   if (!data.length) { $("list").innerHTML = '<p class="muted">ما فيه مهام اليوم.</p>'; return; }
   $("list").innerHTML = data.map(renderRun).join("");
-  document.querySelectorAll("input[type=file]").forEach((inp) => (inp.onchange = onPick));
+}
+
+const TYPE_LABEL = { photo: "صورة", camera: "صورة", file: "ملف", voice: "تسجيل صوتي" };
+const fmtVal = (a) => {
+  const v = a.value;
+  if (v === null || v === undefined || a.type === "check" || a.type === "ok") return "";
+  if (typeof v === "boolean") return v ? "نعم" : "لا";
+  if (a.type === "stopwatch") return `${Math.floor(v / 60)} د ${v % 60} ث`;
+  return esc(v);
+};
+
+function actionUI(r, a) {
+  const k = `${r.run_id}-${a.id}`;
+  const head = `<div>${esc(a.title)}${a.required ? " *" : ""}</div>${a.description ? `<div class="muted">${esc(a.description)}</div>` : ""}`;
+  const d = `data-run="${r.run_id}" data-action="${a.id}" data-type="${a.type}"`;
+  const st = `<div class="muted" id="s-${k}"></div>`;
+  const cfg = a.config || {};
+  switch (a.type) {
+    case "photo": case "camera":
+      return `${head}<label class="pick" for="f-${k}">📷 صوّر وارفع</label><input id="f-${k}" type="file" accept="image/*" capture="environment" ${d}>${st}`;
+    case "file":
+      return `${head}<label class="pick" for="f-${k}">📎 اختر ملف (صورة أو PDF، أقل من 1 ميجا)</label><input id="f-${k}" type="file" accept="image/*,application/pdf" ${d}>${st}`;
+    case "voice":
+      return `${head}<div class="btns"><button type="button" data-voice="rec" ${d}>🎙️ ابدأ التسجيل</button><button type="button" class="alt hidden" data-voice="stop" ${d}>⏹ إيقاف وإرسال</button></div>${st}`;
+    case "check": case "ok":
+      return `${head}<button type="button" data-send="check" ${d}>✔ تمّ</button>${st}`;
+    case "yes_no": case "conditional":
+      return `${head}<div class="btns"><button type="button" data-send="yes" ${d}>نعم</button><button type="button" class="alt" data-send="no" ${d}>لا</button></div>${st}`;
+    case "number":
+      return `${head}<input id="i-${k}" type="number" inputmode="decimal" step="any" ${cfg.min !== undefined ? `min="${esc(cfg.min)}"` : ""} ${cfg.max !== undefined ? `max="${esc(cfg.max)}"` : ""} placeholder="${esc(cfg.unit || "")}"><button type="button" data-send="number" ${d}>إرسال</button>${st}`;
+    case "text":
+      return `${head}<textarea id="i-${k}" rows="3" maxlength="1000"></textarea><button type="button" data-send="text" ${d}>إرسال</button>${st}`;
+    case "select":
+      return `${head}<select id="i-${k}"><option value="">اختر…</option>${(cfg.options || []).map((o) => `<option>${esc(o)}</option>`).join("")}</select><button type="button" data-send="select" ${d}>إرسال</button>${st}`;
+    case "date": return `${head}<input id="i-${k}" type="date"><button type="button" data-send="date" ${d}>إرسال</button>${st}`;
+    case "time": return `${head}<input id="i-${k}" type="time"><button type="button" data-send="time" ${d}>إرسال</button>${st}`;
+    case "datetime": return `${head}<input id="i-${k}" type="datetime-local"><button type="button" data-send="datetime" ${d}>إرسال</button>${st}`;
+    case "stopwatch":
+      return `${head}<div class="clock" id="c-${k}">00:00</div><div class="btns"><button type="button" data-watch="start" ${d}>▶ ابدأ</button><button type="button" class="alt hidden" data-watch="stop" ${d}>⏹ إيقاف وإرسال</button></div>${st}`;
+    default:
+      return `<div class="muted">${esc(a.title)} — هذا النوع غير مدعوم.</div>`;
+  }
 }
 
 function renderRun(r) {
   const open = r.status === "next" || r.status === "in_progress";
   const acts = (r.actions || []).map((a) => {
-    if (a.done) return `<div class="act"><span class="badge b-done">تمّ</span> ${esc(a.title)}</div>`;
+    if (a.done) { const v = fmtVal(a); return `<div class="act"><span class="badge b-done">تمّ</span> ${esc(a.title)}${v ? ` — <b>${v}</b>` : ""}</div>`; }
     if (!open) return `<div class="act"><span class="muted">${esc(a.title)}</span></div>`;
-    if (a.type === "photo" || a.type === "camera") {
-      return `<div class="act">
-        <div>${esc(a.title)}${a.required ? " *" : ""}</div>
-        <label class="pick" for="f-${r.run_id}-${a.id}">📷 صوّر وارفع</label>
-        <input id="f-${r.run_id}-${a.id}" type="file" accept="image/*" capture="environment" data-run="${r.run_id}" data-action="${a.id}">
-        <div class="muted" id="s-${r.run_id}-${a.id}"></div>
-      </div>`;
-    }
-    return `<div class="act muted">${esc(a.title)} — هذا النوع غير مدعوم في هذه النسخة.</div>`;
+    return `<div class="act">${actionUI(r, a)}</div>`;
   }).join("");
   return `<div class="card">
     <div class="row"><strong>${esc(r.task_name)}</strong><span class="badge b-${r.status}">${STATUS[r.status] || r.status}</span></div>
@@ -169,26 +206,112 @@ function compress(file) {
   });
 }
 
-async function onPick(e) {
+async function submit(run, action, { path = null, value = null } = {}) {
+  const { error } = await sb.rpc("ops_submit", { p_run: run, p_action: action, p_path: path, p_value: value });
+  if (error) throw error;
+  say("تم تسجيل الخطوة. شكراً لك.", "ok");
+  load();
+}
+const where = (el) => ({ run: Number(el.dataset.run), action: Number(el.dataset.action), k: `${el.dataset.run}-${el.dataset.action}` });
+const fail = (k) => { const s = $(`s-${k}`); if (s) s.textContent = ""; say("ما انرسلت الخطوة. تأكد من القيمة وإن وقت المهمة لسه مفتوح، وجرّب مرة ثانية."); };
+const MAX = 1024 * 1024;
+
+async function upload(run, action, blob, mime, ext) {
+  if (blob.size > MAX) throw new Error("big");
+  const path = `${run}/${action}-${Date.now()}.${ext}`;
+  const up = await sb.storage.from("run-photos").upload(path, blob, { contentType: mime });
+  if (up.error) throw up.error;
+  return path;
+}
+
+// رفع صورة أو ملف
+document.addEventListener("change", async (e) => {
   const inp = e.target;
+  if (!(inp instanceof HTMLInputElement) || inp.type !== "file" || !inp.files[0]) return;
+  const { run, action, k } = where(inp);
   const file = inp.files[0];
-  if (!file) return;
-  const run = Number(inp.dataset.run), action = Number(inp.dataset.action);
-  const status = $(`s-${run}-${action}`);
-  status.textContent = "جاري تجهيز الصورة…";
+  const status = $(`s-${k}`);
   try {
-    const blob = await compress(file);
-    status.textContent = `جاري الرفع (${Math.round(blob.size / 1024)} كيلوبايت)…`;
-    const path = `${run}/${action}-${Date.now()}.jpg`;
-    const up = await sb.storage.from("run-photos").upload(path, blob, { contentType: "image/jpeg" });
-    if (up.error) throw up.error;
-    const { error } = await sb.rpc("ops_submit", { p_run: run, p_action: action, p_path: path });
-    if (error) throw error;
-    say("تم تسجيل المهمة. شكراً لك.", "ok");
-    load();
-  } catch (_err) {
-    status.textContent = "";
-    say("ما انرفعت الصورة. تأكد إن وقت المهمة لسه مفتوح وجرّب مرة ثانية.");
+    status.textContent = "جاري التجهيز…";
+    let path;
+    if (file.type === "application/pdf") path = await upload(run, action, file, "application/pdf", "pdf");
+    else path = await upload(run, action, await compress(file), "image/jpeg", "jpg");
+    await submit(run, action, { path });
+  } catch (_) { fail(k); }
+});
+
+// أزرار الإرسال (صح، نعم/لا، رقم، نص، اختيار، تاريخ، وقت)
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest("button");
+  if (!btn) return;
+  if (btn.dataset.send) return onSend(btn);
+  if (btn.dataset.voice) return onVoice(btn);
+  if (btn.dataset.watch) return onWatch(btn);
+});
+
+async function onSend(btn) {
+  const { run, action, k } = where(btn);
+  const kind = btn.dataset.send, val = () => $(`i-${k}`).value;
+  let value = null;
+  if (kind === "yes") value = true;
+  else if (kind === "no") value = false;
+  else if (kind === "number") { if (val() === "") return say("اكتب رقم."); value = Number(val()); }
+  else if (kind === "text") { if (!val().trim()) return say("اكتب النص."); value = val().trim(); }
+  else if (kind === "select") { if (!val()) return say("اختر خيار."); value = val(); }
+  else if (kind !== "check") { if (!val()) return say("عبّي القيمة."); value = val(); }
+  btn.disabled = true;
+  try { await submit(run, action, { value }); } catch (_) { btn.disabled = false; fail(k); }
+}
+
+// تسجيل صوتي
+const rec = {};
+async function onVoice(btn) {
+  const { run, action, k } = where(btn);
+  const wrap = btn.parentElement;
+  const recBtn = wrap.querySelector('[data-voice="rec"]'), stopBtn = wrap.querySelector('[data-voice="stop"]');
+  if (btn.dataset.voice === "rec") {
+    if (!navigator.mediaDevices || !window.MediaRecorder) return say("هذا المتصفح ما يدعم التسجيل الصوتي.");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mr = new MediaRecorder(stream, { audioBitsPerSecond: 32000 });
+      const chunks = [];
+      mr.ondataavailable = (ev) => ev.data.size && chunks.push(ev.data);
+      mr.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        const mime = (mr.mimeType || "audio/webm").split(";")[0];
+        const ext = mime.includes("mp4") ? "mp4" : mime.includes("ogg") ? "ogg" : "webm";
+        try {
+          $(`s-${k}`).textContent = "جاري الرفع…";
+          const path = await upload(run, action, new Blob(chunks, { type: mime }), mime, ext);
+          await submit(run, action, { path });
+        } catch (_) { fail(k); recBtn.classList.remove("hidden"); stopBtn.classList.add("hidden"); }
+      };
+      rec[k] = mr; mr.start();
+      recBtn.classList.add("hidden"); stopBtn.classList.remove("hidden");
+      $(`s-${k}`).textContent = "جاري التسجيل… (اجعله أقل من دقيقتين)";
+      setTimeout(() => mr.state === "recording" && mr.stop(), 110000);
+    } catch (_) { say("ما قدرنا نفتح المايكروفون. اسمح بالصلاحية وجرّب."); }
+  } else if (rec[k] && rec[k].state === "recording") rec[k].stop();
+}
+
+// ساعة إيقاف
+const watch = {};
+function onWatch(btn) {
+  const { run, action, k } = where(btn);
+  const wrap = btn.parentElement;
+  const startBtn = wrap.querySelector('[data-watch="start"]'), stopBtn = wrap.querySelector('[data-watch="stop"]');
+  if (btn.dataset.watch === "start") {
+    const t0 = Date.now();
+    watch[k] = { t0, timer: setInterval(() => {
+      const sec = Math.floor((Date.now() - t0) / 1000);
+      $(`c-${k}`).textContent = `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+    }, 500) };
+    startBtn.classList.add("hidden"); stopBtn.classList.remove("hidden");
+  } else if (watch[k]) {
+    clearInterval(watch[k].timer);
+    const sec = Math.round((Date.now() - watch[k].t0) / 1000);
+    delete watch[k];
+    submit(run, action, { value: sec }).catch(() => { fail(k); startBtn.classList.remove("hidden"); stopBtn.classList.add("hidden"); });
   }
 }
 
