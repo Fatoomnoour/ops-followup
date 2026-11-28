@@ -1,0 +1,22 @@
+name: تنبيه المهام الفايتة
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'   # كل نصف ساعة (GitHub قد يتأخر دقائق)
+  workflow_dispatch: {}
+
+jobs:
+  check:
+    if: ${{ vars.ALERTS_ENABLED == 'true' }}   # ما يشتغل إلا بعد ما تفعّلينه (Settings > Variables)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/check-missed.js
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          ALERT_TOKEN: ${{ secrets.ALERT_TOKEN }}

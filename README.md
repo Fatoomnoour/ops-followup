@@ -25,7 +25,14 @@
 - مهلة التنفيذ بعد الوقت المطلوب: 60 دقيقة (قيمة افتراضية للتجربة).
 - أوقات باقي المهام: غير متوفرة (تحددها فاطمة).
 
+## تنبيه المشرف بالإيميل (مجاني)
+GitHub Actions كل نصف ساعة ← يفحص المهام الفايتة ← يرسل إيميل واحد عن كل مهمة (ما يتكرر) عبر Google Apps Script.
+1. في Supabase شغّلي `supabase/alerts.sql`.
+2. في https://script.google.com أنشئي مشروع والصقي `apps-script/Alert.gs`، وأضيفي Script Properties (`ALERT_TOKEN` و`MANAGER_EMAIL`)، ثم Deploy كـ Web app (Execute as: Me، Access: Anyone) وانسخي الرابط.
+3. في GitHub > Settings > Secrets and variables > Actions أضيفي Secrets: `SUPABASE_URL` و`SUPABASE_SERVICE_ROLE_KEY` و`ALERT_WEBHOOK_URL` و`ALERT_TOKEN`، وVariable باسم `ALERTS_ENABLED` قيمته `true`.
+4. جرّبي من تبويب Actions ← تنبيه المهام الفايتة ← Run workflow.
+> مفتاح `service_role` يروح في GitHub Secrets فقط، ولا يندكتب في أي ملف ولا في الشات.
+
 ## لسه ما انبنى
-- التنبيه للمشرف إذا المهمة فاتت.
 - التقرير الأسبوعي.
 - باقي المهام والفروع.
