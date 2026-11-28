@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>بناء المهام — رشف</title>
+<style>
+  :root { --bg:#faf6f1; --card:#fff; --ink:#2b2118; --muted:#7a6a5c; --brand:#6b3f1d; --ok:#2e7d4f; --bad:#b3261e; --line:#e8dfd5; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Tahoma, "Segoe UI", Arial, sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--brand); color:#fff; padding:14px 16px; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  header h1 { font-size:18px; margin:0; }
+  header a { color:#fff; font-size:13px; margin-inline-start:10px; }
+  main { max-width:760px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+  label { display:block; font-size:13px; margin:10px 0 4px; color:var(--muted); }
+  input[type=email], input[type=text], input[type=number], input[type=time], select { width:100%; padding:10px; border:1px solid var(--line); border-radius:10px; font-size:16px; font-family:inherit; }
+  input[type=email] { direction:ltr; text-align:left; }
+  button { background:var(--brand); color:#fff; border:0; border-radius:10px; padding:10px 14px; font-size:15px; cursor:pointer; }
+  button.full { width:100%; margin-top:10px; padding:12px; font-size:16px; }
+  button.ghost { background:transparent; color:#fff; border:1px solid #fff5; padding:6px 10px; font-size:13px; }
+  button.line { background:#fff; color:var(--brand); border:1px solid var(--brand); }
+  button.del { background:#fbe5e3; color:var(--bad); padding:6px 10px; }
+  button:disabled { opacity:.5; }
+  .step { border:1px solid var(--line); border-radius:12px; padding:10px; margin-top:10px; background:#fffdfa; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chips label { display:inline-flex; align-items:center; gap:6px; margin:0; font-size:15px; color:var(--ink); border:1px solid var(--line); border-radius:20px; padding:6px 12px; background:#fff; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+  .muted { color:var(--muted); font-size:13px; }
+  .msg { padding:10px; border-radius:10px; margin:10px 0; font-size:14px; }
+  .msg.err { background:#fbe5e3; color:var(--bad); } .msg.ok { background:#e2f4e8; color:var(--ok); }
+  .hidden { display:none; }
+  .badge { display:inline-block; font-size:12px; padding:2px 8px; border-radius:20px; background:#eee; }
+  .b-on { background:#e2f4e8; color:var(--ok); } .b-off { background:#fbe5e3; color:var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1>بناء المهام</h1>
+  <div><a href="./manager.html">لوحة المتابعة</a><a href="./">صفحة الموظف</a> <button id="logout" class="ghost hidden">خروج</button></div>
+</header>
+<main>
+  <div id="msg"></div>
+
+  <section id="login" class="card" style="max-width:420px;margin:0 auto 12px">
+    <div id="stepEmail">
+      <label for="email">إيميلك المسجّل</label>
+      <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="name@example.com">
+      <button id="sendCode" class="full">أرسل لي الكود</button>
+    </div>
+    <div id="stepCode" class="hidden">
+      <label for="code">اكتب الكود اللي وصل على إيميلك</label>
+      <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456">
+      <button id="verify" class="full">دخول</button>
+    </div>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="card">
+      <strong>مهمة جديدة</strong>
+      <label for="name">اسم المهمة</label>
+      <input id="name" type="text" maxlength="120" placeholder="مثال: تنظيف الطاحونة">
+
+      <label>الخطوات</label>
+      <div id="steps"></div>
+      <button id="addStep" class="line full" type="button">+ إضافة خطوة</button>
+
+      <div class="grid">
+        <div><label for="start">وقت البداية (بتوقيت الرياض)</label><input id="start" type="time" value="10:00"></div>
+        <div><label for="dur">مدة السماح بالدقائق (من البداية)</label><input id="dur" type="number" min="5" max="1440" value="60"></div>
+      </div>
+
+      <label>أيام التكرار</label>
+      <div class="chips" id="days"></div>
+      <label>الفروع</label>
+      <div class="chips" id="sites"></div>
+      <button id="save" class="full">حفظ المهمة</button>
+      <div class="muted" style="margin-top:8px">لو وقت البداية لسه ما جا اليوم تظهر المهمة اليوم، وإلا تبدأ من بكرة.</div>
+    </div>
+
+    <div class="card"><div class="row"><strong>المهام الحالية</strong><button id="reload" class="line">تحديث</button></div><div id="list"></div></div>
+  </section>
+</main>
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+// مفتاح عام (publishable). الصلاحيات تتحقق منها دوال القاعدة (مشرف أو أعلى فقط).
+const sb = createClient("https://iihnmroziiishqxczczi.supabase.co", "sb_publishable__GO-789uCI2lyVW0LF7vrg_tOk8-wDx");
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"]; // 0 = الأحد
+const TYPES = [["camera", "صورة بالكاميرا"], ["photo", "صورة"], ["check", "علامة صح"], ["ok", "تمام"], ["yes_no", "نعم / لا"], ["number", "رقم"], ["text", "نص"], ["select", "اختيار من قائمة"],
+  ["date", "تاريخ"], ["time", "وقت"], ["datetime", "تاريخ ووقت"], ["stopwatch", "ساعة إيقاف"], ["voice", "تسجيل صوتي"], ["file", "ملف"]];
+const hm = (t) => (t || "").slice(0, 5);
+
+function say(text, kind = "err") { $("msg").innerHTML = text ? `<div class="msg ${kind}">${esc(text)}</div>` : ""; }
+function show(on) { $("login").classList.toggle("hidden", on); $("app").classList.toggle("hidden", !on); $("logout").classList.toggle("hidden", !on); }
+
+$("sendCode").onclick = async () => {
+  const email = $("email").value.trim(); if (!email) return say("اكتب إيميلك أول.");
+  $("sendCode").disabled = true;
+  const { error } = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+  $("sendCode").disabled = false;
+  if (error) return say("ما قدرنا نرسل الكود. تأكد إن إيميلك مسجّل، وجرّب بعد شوي.");
+  say("أرسلنا لك كود على الإيميل.", "ok"); $("stepEmail").classList.add("hidden"); $("stepCode").classList.remove("hidden");
+};
+$("verify").onclick = async () => {
+  const email = $("email").value.trim(), token = $("code").value.trim(); if (!token) return say("اكتب الكود.");
+  $("verify").disabled = true;
+  const { error } = await sb.auth.verifyOtp({ email, token, type: "email" });
+  $("verify").disabled = false;
+  if (error) return say("الكود غلط أو انتهت صلاحيته. اطلب كود جديد.");
+  say(""); show(true); init();
+};
+$("logout").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+$("reload").onclick = () => loadList();
+$("addStep").onclick = () => addStep();
+$("save").onclick = save;
+
+async function boot() { const { data } = await sb.auth.getSession(); show(!!data.session); if (data.session) init(); }
+
+async function init() {
+  $("days").innerHTML = DAYS.map((d, i) => `<label><input type="checkbox" value="${i}" ${i <= 4 ? "checked" : ""}> ${d}</label>`).join("");
+  const { data, error } = await sb.rpc("ops_list_sites");
+  if (error || !data || !data.length) { $("sites").innerHTML = '<span class="muted">ما فيه فروع، أو حسابك ما عنده صلاحية المشرف.</span>'; }
+  else $("sites").innerHTML = data.map((s) => `<label><input type="checkbox" value="${s.site_id}"> ${esc(s.site_name)}</label>`).join("");
+  if (!$("steps").children.length) addStep();
+  loadList();
+}
+
+function addStep() {
+  const d = document.createElement("div");
+  d.className = "step";
+  d.innerHTML = `<div class="row"><strong class="muted">خطوة</strong><button type="button" class="del">حذف</button></div>
+    <label>عنوان الخطوة</label><input type="text" class="t" maxlength="200" placeholder="مثال: صورة الطاحونة بعد التنظيف">
+    <div class="grid"><div><label>النوع</label><select class="ty">${TYPES.map(([v, n]) => `<option value="${v}">${n}</option>`).join("")}</select></div>
+    <div><label>إلزامية؟</label><select class="rq"><option value="1">نعم</option><option value="0">لا</option></select></div></div>
+    <div class="extra"></div>`;
+  d.querySelector(".del").onclick = () => d.remove();
+  const ty = d.querySelector(".ty");
+  ty.onchange = () => {
+    const ex = d.querySelector(".extra");
+    if (ty.value === "select") ex.innerHTML = '<label>الخيارات (افصل بينها بفاصلة)</label><input type="text" class="opts" placeholder="سريع، عميق، كامل">';
+    else if (ty.value === "number") ex.innerHTML = '<div class="grid"><div><label>أقل قيمة (اختياري)</label><input type="number" class="min"></div><div><label>أعلى قيمة (اختياري)</label><input type="number" class="max"></div></div>';
+    else ex.innerHTML = "";
+  };
+  $("steps").appendChild(d);
+}
+
+function collectSteps() {
+  const out = [];
+  for (const d of $("steps").children) {
+    const title = d.querySelector(".t").value.trim();
+    if (!title) throw new Error("كل خطوة لازم لها عنوان.");
+    const type = d.querySelector(".ty").value, config = {};
+    if (type === "select") {
+      const o = d.querySelector(".opts").value.split(/[,،]/).map((x) => x.trim()).filter(Boolean);
+      if (o.length < 2) throw new Error("اكتب خيارين على الأقل للخطوة: " + title);
+      config.options = o;
+    }
+    if (type === "number") {
+      const mn = d.querySelector(".min").value, mx = d.querySelector(".max").value;
+      if (mn !== "") config.min = Number(mn);
+      if (mx !== "") config.max = Number(mx);
+    }
+    out.push({ title, type, required: d.querySelector(".rq").value === "1", config });
+  }
+  if (!out.length) throw new Error("أضف خطوة وحدة على الأقل.");
+  return out;
+}
+
+async function save() {
+  try {
+    const name = $("name").value.trim(); if (!name) throw new Error("اكتب اسم المهمة.");
+    const actions = collectSteps();
+    const days = [...$("days").querySelectorAll("input:checked")].map((x) => Number(x.value));
+    const sites = [...$("sites").querySelectorAll("input:checked")].map((x) => Number(x.value));
+    if (!days.length) throw new Error("اختر يوم وحد على الأقل.");
+    if (!sites.length) throw new Error("اختر فرع وحد على الأقل.");
+    const dur = Number($("dur").value);
+    if (!$("start").value) throw new Error("حدد وقت البداية.");
+    if (!(dur >= 5 && dur <= 1440)) throw new Error("مدة السماح بين 5 و1440 دقيقة.");
+    $("save").disabled = true;
+    const { error } = await sb.rpc("ops_create_task", { p_name: name, p_actions: actions, p_start: $("start").value, p_duration: dur, p_days: days, p_site_ids: sites });
+    $("save").disabled = false;
+    if (error) throw new Error(error.message.includes("not_allowed") ? "حسابك ما عنده صلاحية إنشاء مهام." : "ما انحفظت المهمة. راجع البيانات وجرّب مرة ثانية.");
+    say("انحفظت المهمة.", "ok");
+    $("name").value = ""; $("steps").innerHTML = ""; addStep();
+    loadList();
+  } catch (e) { $("save").disabled = false; say(e.message); }
+}
+
+async function loadList() {
+  const { data, error } = await sb.rpc("ops_list_tasks");
+  if (error) return ($("list").innerHTML = '<p class="muted">ما قدرنا نجيب المهام.</p>');
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+  $("list").innerHTML = (data || []).length ? data.map((t) => {
+    const active = t.schedule_id && (!t.until_date || t.until_date >= today);
+    return `<div class="step"><div class="row"><strong>${esc(t.task_name)}</strong>
+      <span class="badge ${active ? "b-on" : "b-off"}">${active ? "شغّالة" : t.schedule_id ? "موقوفة" : "بدون جدولة"}</span></div>
+      <div class="muted">${t.schedule_id ? `${hm(t.start_time)} · ${t.duration_minutes} دقيقة · ${(t.days_of_week || []).map((d) => DAYS[d]).join("، ")}` : ""}</div>
+      <div class="muted">${(t.sites || []).map(esc).join("، ") || "—"} · ${t.action_count} خطوة</div>
+      ${active ? `<button class="del" data-stop="${t.schedule_id}" style="margin-top:8px">إيقاف الجدولة</button>` : ""}</div>`;
+  }).join("") : '<p class="muted">ما فيه مهام.</p>';
+  document.querySelectorAll("[data-stop]").forEach((b) => (b.onclick = async () => {
+    if (!confirm("توقف المهمة من اليوم؟ المهام اللي اتولّدت اليوم تبقى.")) return;
+    const { error: e } = await sb.rpc("ops_stop_task", { p_schedule: Number(b.dataset.stop) });
+    say(e ? "ما قدرنا نوقف المهمة." : "تم إيقاف الجدولة.", e ? "err" : "ok");
+    loadList();
+  }));
+}
+
+boot();
+</script>
+</body>
+</html>
